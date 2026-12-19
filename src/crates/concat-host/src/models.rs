@@ -70,12 +70,28 @@ pub const SOUNDS_RELEASE: &str = "audio-v1";
 /// repository. The bytes are checked against the manifest's digest
 /// whichever answers.
 pub fn sound_sources(file: &str) -> Vec<String> {
+    let file = url_name(file);
     vec![
         format!("https://github.com/{SOUNDS_REPO}/releases/download/{SOUNDS_RELEASE}/{file}"),
         format!(
             "https://raw.githubusercontent.com/{SOUNDS_REPO}/{SOUNDS_BRANCH}/biblioteca/audio/{file}"
         ),
     ]
+}
+
+/// A file's name as it goes in an address: every byte but a letter, a
+/// digit, `-`, `.`, `_` and `~` written as `%XX`, so a name the user gave
+/// with spaces or accents is still found.
+fn url_name(file: &str) -> String {
+    file.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
 }
 
 /// A Hugging Face repository holding the same mirror, when there is one -

@@ -30,3 +30,25 @@ próprios. Por isso:
   monta só o instalador do Windows.
 
 Os avisos de copyright no código continuam como estavam.
+
+## 19/12/2026: formas, overlays, efeitos sonoros e músicas
+
+- **Stickers**: abaixo das formas do Concat, "Minhas formas", com os
+  botões **Adicionar forma** (PNG, JPG, WebP ou GIF) e **Abrir pasta**. As
+  formas ficam em `biblioteca/formas` dentro da pasta de dados do app, e as
+  que vêm prontas em `biblioteca/formas` ao lado do programa.
+- Aba nova **Overlays**: imagens e vídeos (com som) por cima do vídeo, com
+  **Adicionar overlay** e **Abrir pasta**; os prontos em
+  `biblioteca/overlays`.
+- **Áudio**: prateleiras **Efeitos sonoros** e **Músicas**, lidas da pasta
+  `biblioteca/audio` deste repositório (a prateleira que o Concat guardava
+  para os sons dele, que estava escondida). Qualquer licença escrita na lista
+  é mostrada, não só CC0; um som sem licença na lista fica de fora.
+- Código novo: `src/crates/concat/src/panes/stash.rs` e
+  `src/crates/concat/ui/workspace/stash.slint`; mudanças em
+  `media-pane.slint`, `panes/sounds.rs`, `studio.rs`, `lib.rs`,
+  `concat-host/src/sounds.rs` e `concat-host/src/models.rs`.
+- `biblioteca/`: material inicial, em domínio público (veja
+  `biblioteca/CREDITOS.md`); `scripts/biblioteca_manifest.py` e
+  `.github/workflows/biblioteca.yml` escrevem a lista de sons.
+- O instalador do Windows leva `biblioteca/formas` e `biblioteca/overlays`.

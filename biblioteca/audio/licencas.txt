@@ -1,0 +1,23 @@
+# arquivo | licença | fonte | autor
+# Um som sem linha aqui aparece no app como "uso próprio".
+ambiente-chuva.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+ambiente-vento.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+brilho-magico.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+clique.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+digitacao.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+ding.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+erro.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+impacto-boom.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+impacto-grave.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+musica-animada.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+musica-calma.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+musica-leve-piano.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+musica-lofi.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+notificacao.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+pop-duplo.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+pop.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+sino-leve.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+subida-riser.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+whoosh-descendo.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+whoosh-longo.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana
+whoosh-rapido.ogg | CC0-1.0 | feito para o MyVideomaker (versão Duet), sintetizado do zero | Claude, para a Suzana

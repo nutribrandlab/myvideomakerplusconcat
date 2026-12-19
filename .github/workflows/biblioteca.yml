@@ -1,0 +1,41 @@
+# MyVideomaker (versão Duet): mantém biblioteca/audio/manifest.json em dia.
+# Quando um som entra ou sai da pasta biblioteca/audio/, escreve de novo a
+# lista que o app lê (scripts/biblioteca_manifest.py) e grava no mesmo ramo.
+name: Biblioteca de sons
+
+on:
+  push:
+    branches: [myvideomaker-duet, main]
+    paths:
+      - "biblioteca/audio/**"
+      - "scripts/biblioteca_manifest.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: biblioteca-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lista:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ffprobe, para a duração de cada som
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Escrever a lista
+        run: python3 scripts/biblioteca_manifest.py
+      - name: Gravar a lista, se mudou
+        run: |
+          if git diff --quiet -- biblioteca/audio/manifest.json; then
+            echo "A lista já estava em dia."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add biblioteca/audio/manifest.json
+          git commit -m "Biblioteca: lista de sons atualizada"
+          git push
