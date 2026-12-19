@@ -73,6 +73,13 @@ on:
         description: The repository to build, when it is not the one this runs on
         type: string
         default: ""
+      release-tag:
+        description: >-
+          A release of the calling repository to put MyVideomaker-setup.exe
+          on, in place of a run artifact (a private repository's artifact
+          space is small); empty keeps the artifact
+        type: string
+        default: ""
     secrets:
       APPLE_CERTIFICATE_P12:
         description: Base64 of a Developer ID Application .p12
@@ -1209,7 +1216,35 @@ jobs:
         shell: pwsh
         run: Remove-Item -Force -DeleteKey "Cert:\CurrentUser\My\$env:SIGNING_THUMBPRINT"
 
+      # MyVideomaker: straight onto the calling repository's release, with
+      # its own token, when one is named.
+      - name: Publish on the release (MyVideomaker)
+        if: inputs.release-tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release-tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = "stage\MyVideomaker-$env:VERSION-windows-${{ matrix.arch }}-setup.exe"
+          if (-not (Test-Path $setup)) { throw "$setup is not there" }
+          Copy-Item $setup "MyVideomaker-setup.exe"
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:TAG --title "MyVideomaker para Windows" --notes "MyVideomaker (versão Duet)."
+            if ($LASTEXITCODE -ne 0) { throw "could not create the release $env:TAG" }
+          }
+          gh release upload $env:TAG "MyVideomaker-setup.exe" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "could not upload to the release $env:TAG" }
+          $when = [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, "E. South America Standard Time").ToString("dd/MM/yyyy HH:mm")
+          $notes = "Instalador do MyVideomaker $env:VERSION para Windows (versão Duet), montado em $when (horário de Brasília) a partir de ${{ inputs.ref }}.`n`nFork do Concat (AGPL-3.0-or-later). Código: https://github.com/nutribrandlab/myvideomakerplusconcat"
+          gh release edit $env:TAG --title "MyVideomaker Windows $env:VERSION · $when" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "could not edit the release $env:TAG" }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.release-tag == ''
         with:
           name: MyVideomaker-${{ matrix.platform }}-${{ matrix.arch }}
           path: stage/*
