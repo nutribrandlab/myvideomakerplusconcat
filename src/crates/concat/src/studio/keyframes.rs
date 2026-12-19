@@ -2108,6 +2108,8 @@ impl Studio {
         );
         app.global::<crate::ui::Stash>()
             .set_importing(self.stash.importing);
+        // MyVideomaker's brand kits.
+        sync(&models.kit_cards, self.kits.cards());
         self.publish_source(app);
         sync(&models.voiceover_devices, self.voiceover.device_rows());
         app.set_voiceover(self.voiceover.data(self));

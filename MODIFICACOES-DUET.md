@@ -52,3 +52,21 @@ Os avisos de copyright no código continuam como estavam.
   `biblioteca/CREDITOS.md`); `scripts/biblioteca_manifest.py` e
   `.github/workflows/biblioteca.yml` escrevem a lista de sons.
 - O instalador do Windows leva `biblioteca/formas` e `biblioteca/overlays`.
+
+## 19/12/2026: kits de marca
+
+- Aba nova **Marca**: kits com as cores e fontes de uma marca. Cada kit tem
+  três botões: **Projeto todo**, **Este vídeo** (a linha do tempo aberta) e
+  **Itens escolhidos**. O kit muda a fonte, as cores, o contorno, a placa e
+  as maiúsculas dos títulos e legendas, a cor das formas e o fundo do vídeo,
+  sem mudar palavras, tamanhos nem lugares. Tudo vira uma edição só, que o
+  Desfazer volta.
+- Vêm dois kits prontos, TDAH Nutri e NB Lab, com as cores e fontes dos
+  kits do videomaker. **Novo kit do título escolhido** cria um kit a partir
+  de um título arrumado à mão (o texto do título vira o nome do kit); os
+  kits da usuária ficam em `kits/` na pasta de configuração do app, um JSON
+  cada, e **Abrir pasta** mostra essa pasta.
+- Fontes novas embutidas: Nunito (400, 700, 900) e Poppins (400, 600, 700,
+  900), licença SIL OFL, em `src/crates/concat-text/fonts/`.
+- Código novo: `src/crates/concat/src/panes/kits.rs` e
+  `src/crates/concat/ui/workspace/kits.slint`.

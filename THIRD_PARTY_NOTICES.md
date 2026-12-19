@@ -135,6 +135,8 @@ file's licence is beside it in `src/crates/concat-text/fonts/`, as
 
 - **Inter**: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter). OFL. See `fonts/LICENSE-Inter.txt`.
 - **Montserrat**: Copyright 2024 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat). OFL. See `fonts/LICENSE-Montserrat.txt`.
+- **Nunito** (MyVideomaker): Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito). OFL. Static cuts at 400, 700 and 900 of the variable font Google Fonts publishes. See `fonts/LICENSE-Nunito.txt`.
+- **Poppins** (MyVideomaker): Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins). OFL. See `fonts/LICENSE-Poppins.txt`.
 - **Space Grotesk**: Copyright Florian Karsten. OFL. See `fonts/LICENSE-SpaceGrotesk.txt`.
 - **Archivo Black**: Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack). OFL. See `fonts/LICENSE-ArchivoBlack.txt`.
 - **Bebas Neue**: Copyright 2010 Dharma Type. OFL. See `fonts/LICENSE-BebasNeue.txt`.

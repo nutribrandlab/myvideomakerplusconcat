@@ -737,6 +737,8 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
             .set_shapes(ModelRc::from(models.stash_shapes.clone()));
         app.global::<Stash>()
             .set_overlays(ModelRc::from(models.stash_overlays.clone()));
+        app.global::<Kits>()
+            .set_kits(ModelRc::from(models.kit_cards.clone()));
         app.set_voiceover_devices(ModelRc::from(models.voiceover_devices.clone()));
         app.set_app_menu_items(ModelRc::from(models.bar.clone()));
         app.set_transcribers(ModelRc::from(models.transcribers.clone()));
@@ -1985,6 +1987,20 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         }));
         stash.on_refresh(on_window!(|state| {
             state.stash.reread();
+        }));
+        // MyVideomaker's brand kits.
+        let kits = app.global::<Kits>();
+        kits.on_apply(on_window!(|state, id: SharedString, scope: i32| {
+            state.kit_apply(id.as_str(), crate::panes::kits::Scope::from_index(scope));
+        }));
+        kits.on_save_from_selection(on_window!(|state| {
+            state.kit_from_selection();
+        }));
+        kits.on_open_folder(on_window!(|state| {
+            state.kit_open_folder();
+        }));
+        kits.on_refresh(on_window!(|state| {
+            state.kits.reread();
         }));
         sounds.on_voice_open(on_window!(|state, id: SharedString| {
             state.open_voice(id.as_str());

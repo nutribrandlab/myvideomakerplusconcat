@@ -875,6 +875,8 @@ pub struct Models {
     pub stash_shapes: Rc<VecModel<CatalogueEntryData>>,
     /// See `stash_shapes`.
     pub stash_overlays: Rc<VecModel<CatalogueEntryData>>,
+    /// MyVideomaker's brand kits, as the Brand page shows them.
+    pub kit_cards: Rc<VecModel<KitCardData>>,
     pub transcribers: Rc<VecModel<ModelData>>,
     pub voices: Rc<VecModel<ModelData>>,
     /// The Version page's releases, and beside each its day or that it
@@ -969,6 +971,7 @@ impl Models {
             voice_styles: Rc::new(VecModel::default()),
             stash_shapes: Rc::new(VecModel::default()),
             stash_overlays: Rc::new(VecModel::default()),
+            kit_cards: Rc::new(VecModel::default()),
             transcribers: Rc::new(VecModel::default()),
             voices: Rc::new(VecModel::default()),
             versions: Rc::new(VecModel::default()),
@@ -1370,6 +1373,8 @@ pub struct Studio {
     /// MyVideomaker's shelves of pictures and videos: the user's own
     /// shapes and the overlays.
     pub stash: crate::panes::stash::StashPane,
+    /// MyVideomaker's brand kits.
+    pub kits: crate::panes::kits::KitsPane,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -3155,6 +3160,7 @@ impl Studio {
             speech: crate::panes::speech::SpeechPane::with_saved(&host.dirs),
             sounds: crate::panes::sounds::SoundsPane::open(&host.dirs),
             stash: crate::panes::stash::StashPane::open(&host.dirs),
+            kits: crate::panes::kits::KitsPane::open(&host.dirs),
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),

@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 MyVideomaker (versão Duet)
+
+import { I18n } from "../i18n.slint";
+import { Theme, Glyph, Button } from "../primitives/primitives.slint";
+
+// MyVideomaker's brand kits: a brand's colours and fonts laid over the
+// titles, captions, shapes and backgrounds of the whole project, of the
+// video showing, or of the items picked. See `panes::kits`.
+
+/// One kit, as its card shows it.
+export struct KitCardData {
+    id: string,
+    name: string,
+    /// The titles' font.
+    font: string,
+    /// The brand's colours, main first.
+    colors: [color],
+}
+
+export global Kits {
+    /// The program's kits, then the user's.
+    in property <[KitCardData]> kits;
+    /// A kit laid over 0 the whole project, 1 the video showing, 2 the
+    /// items picked.
+    callback apply(id: string, scope: int);
+    /// A kit written from the title picked.
+    callback save-from-selection();
+    /// The user's kits' folder in the file manager.
+    callback open-folder();
+    /// The Brand page came up: the folder read again.
+    callback refresh();
+}
+
+// One kit: its name and font, a row of its colours, and where to lay it.
+component KitCard inherits Rectangle {
+    in property <KitCardData> kit;
+
+    border-radius: Theme.r;
+    background: Theme.field;
+    border-width: 1px;
+    border-color: Theme.line;
+    height: body.preferred-height;
+
+    body := VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.kit.name;
+                color: Theme.fg;
+                font-size: Theme.fs-prose;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: root.kit.font;
+                color: Theme.fg-muted;
+                font-size: Theme.fs-prose;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            for swatch in root.kit.colors: Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: swatch;
+                border-width: 1px;
+                border-color: Theme.line;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Button {
+                label: I18n.t("kits.wholeProject");
+                primary: true;
+                clicked => { Kits.apply(root.kit.id, 0); }
+            }
+            Button {
+                label: I18n.t("kits.thisVideo");
+                clicked => { Kits.apply(root.kit.id, 1); }
+            }
+            Button {
+                label: I18n.t("kits.picked");
+                clicked => { Kits.apply(root.kit.id, 2); }
+            }
+        }
+    }
+}
+
+/// The Brand page: what a kit does, the button that makes one, and the
+/// kits.
+export component KitPage inherits VerticalLayout {
+    padding: 8px;
+    spacing: 8px;
+
+    Text {
+        text: I18n.t("kits.hint");
+        color: Theme.fg-muted;
+        font-size: Theme.fs-prose;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Button {
+            label: I18n.t("kits.saveFromTitle");
+            glyph: Glyph.plus;
+            clicked => { Kits.save-from-selection(); }
+        }
+        Button {
+            label: I18n.t("stash.openFolder");
+            glyph: Glyph.folder;
+            ghost: true;
+            clicked => { Kits.open-folder(); }
+        }
+    }
+    for kit in Kits.kits: KitCard {
+        kit: kit;
+    }
+}

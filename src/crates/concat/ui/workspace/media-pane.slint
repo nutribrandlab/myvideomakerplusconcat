@@ -17,6 +17,7 @@ import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
 import { SourcePreview } from "source-preview.slint";
 import { Sounds, SoundList, VoiceList } from "audio-page.slint";
 import { Stash } from "stash.slint";
+import { Kits, KitPage } from "kits.slint";
 import { CaptionsForm, CaptionsSheetData } from "../dialogs/captions.slint";
 import { Transcript, TranscriptPage } from "transcript-page.slint";
 
@@ -1705,6 +1706,7 @@ export component MediaPane inherits Rectangle {
         // MyVideomaker: the shelves' folders read again, so a file put in
         // by hand shows.
         if (root.tab == 2 || root.tab == 11) { Stash.refresh(); }
+        if (root.tab == 12) { Kits.refresh(); }
     }
     /// The Audio page's shelf: 0 = Mine, 1 = MyVideomaker's sound
     /// effects, 2 = its music (both from the library list, the shelf
@@ -1724,6 +1726,8 @@ export component MediaPane inherits Rectangle {
     property <bool> stickers-open: true;
     /// MyVideomaker's Overlays page, tab 11.
     property <bool> overlays-open: true;
+    /// MyVideomaker's Brand page, tab 12.
+    property <bool> kits-open: true;
     property <bool> transitions-open: true;
     property <bool> effects-open: true;
     property <bool> filters-open: true;
@@ -1881,6 +1885,14 @@ export component MediaPane inherits Rectangle {
                             label: I18n.t("stash.overlays");
                             current: root.tab == 11;
                             clicked => { root.tab = 11; }
+                        }
+                        // MyVideomaker: brand kits, laid over the project,
+                        // the video or the items picked.
+                        LibraryTab {
+                            glyph: Glyph.brush;
+                            label: I18n.t("kits.brand");
+                            current: root.tab == 12;
+                            clicked => { root.tab = 12; }
                         }
                         LibraryTab {
                             glyph: Glyph.transition;
@@ -2214,6 +2226,23 @@ export component MediaPane inherits Rectangle {
                             height: 24px;
                             label: I18n.t("stash.overlays");
                             count: Stash.overlays.length;
+                            current: true;
+                        }
+                    }
+
+                    // MyVideomaker's Brand page: the one shelf there is.
+                    if root.tab == 12: VerticalLayout {
+                        spacing: 1px;
+                        CategoryHeading {
+                            height: 26px;
+                            title: I18n.t("kits.brand");
+                            open: root.kits-open;
+                            toggled => { root.kits-open = !root.kits-open; }
+                        }
+                        if root.kits-open: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("kits.kits");
+                            count: Kits.kits.length;
                             current: true;
                         }
                     }
@@ -2702,6 +2731,9 @@ export component MediaPane inherits Rectangle {
                         applied(id, label) => { Stash.add(id); }
                     }
                 }
+
+                // MyVideomaker's Brand page: the kits.
+                if root.tab == 12: KitPage { }
 
                 // MyVideomaker's Overlays: pictures and videos laid over
                 // the picture, the user's own and the starter ones.
