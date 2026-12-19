@@ -1,3 +1,5 @@
+> **MyVideomaker** (versão Duet) é um fork do Concat com nome e ícone próprios. Veja [MODIFICACOES-DUET.md](MODIFICACOES-DUET.md). O texto abaixo é o README original do Concat.
+
 <p align="center">
   <img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/concat-mark-dark.png" alt="Concat" width="100" />
 </p>
