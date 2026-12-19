@@ -27,6 +27,7 @@ pub mod settings;
 pub mod sounds;
 pub mod speech;
 pub mod start;
+pub mod stash;
 pub mod timeline;
 pub mod transcript;
 pub mod voiceover;

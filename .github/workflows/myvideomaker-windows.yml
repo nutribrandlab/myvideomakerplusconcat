@@ -1155,6 +1155,15 @@ jobs:
           $name = "Concat-$env:VERSION-windows-${{ matrix.arch }}"
           # The installers carry the fork's own name (versão Duet).
           $out = "MyVideomaker-$env:VERSION-windows-${{ matrix.arch }}"
+          # MyVideomaker: the starter shelves of shapes and overlays, read
+          # beside the program (see the window's panes::stash). Put in
+          # after the checks, which read the folder's programs only.
+          foreach ($shelf in "formas", "overlays") {
+            if (Test-Path "biblioteca\$shelf") {
+              New-Item -ItemType Directory -Force "stage\$name\biblioteca" | Out-Null
+              Copy-Item -Recurse "biblioteca\$shelf" "stage\$name\biblioteca\$shelf"
+            }
+          }
           function Sign($file) {
             if (-not $env:SIGNING_THUMBPRINT) { return }
             & $env:SIGNTOOL sign /sha1 $env:SIGNING_THUMBPRINT /s My /fd SHA256 `

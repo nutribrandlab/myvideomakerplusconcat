@@ -733,6 +733,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
             .set_voices_builtin(ModelRc::from(models.voices_builtin.clone()));
         app.global::<Sounds>()
             .set_styles(ModelRc::from(models.voice_styles.clone()));
+        app.global::<Stash>()
+            .set_shapes(ModelRc::from(models.stash_shapes.clone()));
+        app.global::<Stash>()
+            .set_overlays(ModelRc::from(models.stash_overlays.clone()));
         app.set_voiceover_devices(ModelRc::from(models.voiceover_devices.clone()));
         app.set_app_menu_items(ModelRc::from(models.bar.clone()));
         app.set_transcribers(ModelRc::from(models.transcribers.clone()));
@@ -1967,6 +1971,20 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         }));
         sounds.on_concat_category_changed(on_window!(|state, index: i32| {
             state.handle(Msg::Sounds(SoundsMsg::ConcatCategory(index)));
+        }));
+        // MyVideomaker's shelves: the user's own shapes, and the overlays.
+        let stash = app.global::<Stash>();
+        stash.on_import(|shelf: i32| {
+            Studio::stash_import(crate::panes::stash::Shelf::from_index(shelf));
+        });
+        stash.on_add(on_window!(|state, id: SharedString| {
+            state.stash_add(id.as_str());
+        }));
+        stash.on_open_folder(on_window!(|state, shelf: i32| {
+            state.stash_open_folder(crate::panes::stash::Shelf::from_index(shelf));
+        }));
+        stash.on_refresh(on_window!(|state| {
+            state.stash.reread();
         }));
         sounds.on_voice_open(on_window!(|state, id: SharedString| {
             state.open_voice(id.as_str());

@@ -43,6 +43,10 @@ const CONCAT: &str = "concat-";
 /// shows them in the interface's language, after All.
 pub const CATEGORIES: [&str; 5] = ["Whoosh", "Impact", "Riser", "Ambience", "Music"];
 
+/// MyVideomaker's Sound effects row: the category number after
+/// [`CATEGORIES`], every sound of the library that is not music.
+pub const EFFECTS: usize = CATEGORIES.len() + 1;
+
 /// Where the Concat shelf stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ConcatState {
@@ -182,7 +186,7 @@ impl SoundsPane {
                 }
             },
             SoundsMsg::ConcatCategory(index) => {
-                self.category = (index.max(0) as usize).min(CATEGORIES.len());
+                self.category = (index.max(0) as usize).min(EFFECTS);
             }
             SoundsMsg::Fetching(card, done) => {
                 if let Some((progress, _)) = self.fetching.get_mut(&card) {
@@ -354,8 +358,10 @@ impl SoundsPane {
         );
     }
 
-    /// The Concat shelf's rows, narrowed to the category picked.
+    /// The Concat shelf's rows, narrowed to the category picked; for
+    /// [`EFFECTS`], every sound that is not music.
     pub fn concat_rows(&self) -> Vec<SoundCardData> {
+        let effects = self.category == EFFECTS;
         let category = self
             .category
             .checked_sub(1)
@@ -367,7 +373,11 @@ impl SoundsPane {
             .sounds
             .iter()
             .filter(|sound| {
-                category.is_none_or(|wanted| sound.category.eq_ignore_ascii_case(wanted))
+                if effects {
+                    !sound.category.eq_ignore_ascii_case("Music")
+                } else {
+                    category.is_none_or(|wanted| sound.category.eq_ignore_ascii_case(wanted))
+                }
             })
             .map(|sound| {
                 let card = format!("{CONCAT}{}", sound.id);
@@ -568,7 +578,22 @@ impl Studio {
     /// the copy already there - then cut onto `track_id` at `start`, or at
     /// `start` on the first lane with room. Selects what it made.
     pub fn place_sound(&mut self, name: &str, path: &Path, track_id: Option<String>, start: f64) {
-        let media = match self.adopt_sound(name, path) {
+        self.place_file(name, path, "audio", track_id, start);
+    }
+
+    /// Lays a library file - a sound, or a picture or a video from one of
+    /// MyVideomaker's shelves (see `crate::panes::stash`) - on the
+    /// timeline as [`Studio::place_sound`] lays a sound, its copy kept in
+    /// the project's `folder`.
+    pub fn place_file(
+        &mut self,
+        name: &str,
+        path: &Path,
+        folder: &str,
+        track_id: Option<String>,
+        start: f64,
+    ) {
+        let media = match self.adopt_file(name, path, folder) {
             Ok(id) => id,
             Err(error) => {
                 self.notify(&error, true);
@@ -593,17 +618,17 @@ impl Studio {
         }
     }
 
-    /// The bin's id for a library sound in this project: its copy in the
-    /// project's `audio` folder, made and imported when it is not there
-    /// yet. A file of that name that is not this sound - another size -
+    /// The bin's id for a library file in this project: its copy in the
+    /// project's `folder` (`audio` for a sound), made and imported when it
+    /// is not there yet. A file of that name that is not this one - another size -
     /// leaves it alone and the copy takes a numbered name.
-    fn adopt_sound(&mut self, name: &str, path: &Path) -> Result<MediaId, String> {
+    fn adopt_file(&mut self, name: &str, path: &Path, folder: &str) -> Result<MediaId, String> {
         let project = self
             .session
             .as_ref()
             .map(|session| PathBuf::from(session.path()))
             .ok_or_else(|| t("sounds.openProjectFirst"))?;
-        let folder = project.join("audio");
+        let folder = project.join(folder);
         let size = std::fs::metadata(path)
             .map_err(|error| format!("{}: {error}", path.display()))?
             .len();

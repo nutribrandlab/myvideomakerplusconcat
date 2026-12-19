@@ -16,6 +16,7 @@ import { Wave } from "../primitives/wave.slint";
 import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
 import { SourcePreview } from "source-preview.slint";
 import { Sounds, SoundList, VoiceList } from "audio-page.slint";
+import { Stash } from "stash.slint";
 import { CaptionsForm, CaptionsSheetData } from "../dialogs/captions.slint";
 import { Transcript, TranscriptPage } from "transcript-page.slint";
 
@@ -1701,9 +1702,13 @@ export component MediaPane inherits Rectangle {
     changed tab => {
         Sounds.shown(root.tab == 8);
         if (root.tab != 10) { Transcript.shown(false); }
+        // MyVideomaker: the shelves' folders read again, so a file put in
+        // by hand shows.
+        if (root.tab == 2 || root.tab == 11) { Stash.refresh(); }
     }
-    /// The Audio page's shelf: 0 = Mine, 10 = Voices, 11 = Styles. 1 was
-    /// Concat's own sounds, off the page until their list is published (#60).
+    /// The Audio page's shelf: 0 = Mine, 1 = MyVideomaker's sound
+    /// effects, 2 = its music (both from the library list, the shelf
+    /// Concat kept for its own sounds, #60), 10 = Voices, 11 = Styles.
     property <int> audio-category;
     property <bool> sounds-open: true;
     property <bool> voices-open: true;
@@ -1717,6 +1722,8 @@ export component MediaPane inherits Rectangle {
     /// The Text page's shelf: 0 = Styles, 1 = Languages.
     property <int> text-category;
     property <bool> stickers-open: true;
+    /// MyVideomaker's Overlays page, tab 11.
+    property <bool> overlays-open: true;
     property <bool> transitions-open: true;
     property <bool> effects-open: true;
     property <bool> filters-open: true;
@@ -1865,6 +1872,15 @@ export component MediaPane inherits Rectangle {
                             label: I18n.t("mediaPane.stickers");
                             current: root.tab == 2;
                             clicked => { root.tab = 2; }
+                        }
+                        // MyVideomaker: pictures and videos laid over the
+                        // picture. The page number is the last one handed
+                        // out, not the place.
+                        LibraryTab {
+                            glyph: Glyph.image;
+                            label: I18n.t("stash.overlays");
+                            current: root.tab == 11;
+                            clicked => { root.tab = 11; }
                         }
                         LibraryTab {
                             glyph: Glyph.transition;
@@ -2081,6 +2097,29 @@ export component MediaPane inherits Rectangle {
                             current: root.audio-category == 0;
                             clicked => { root.audio-category = 0; }
                         }
+                        // MyVideomaker: the library's sounds, read again
+                        // from the list on every visit, so a sound put in
+                        // on GitHub shows.
+                        if root.sounds-open: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("sounds.effects");
+                            current: root.audio-category == 1;
+                            clicked => {
+                                root.audio-category = 1;
+                                Sounds.concat-category-changed(6);
+                                Sounds.load-concat();
+                            }
+                        }
+                        if root.sounds-open: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("sounds.music");
+                            current: root.audio-category == 2;
+                            clicked => {
+                                root.audio-category = 2;
+                                Sounds.concat-category-changed(5);
+                                Sounds.load-concat();
+                            }
+                        }
                         CategoryHeading {
                             height: 26px;
                             title: I18n.t("voices.voices");
@@ -2158,6 +2197,23 @@ export component MediaPane inherits Rectangle {
                         if root.stickers-open: CategoryRow {
                             height: 24px;
                             label: I18n.t("mediaPane.shapes");
+                            current: true;
+                        }
+                    }
+
+                    // MyVideomaker's Overlays: the one shelf there is.
+                    if root.tab == 11: VerticalLayout {
+                        spacing: 1px;
+                        CategoryHeading {
+                            height: 26px;
+                            title: I18n.t("stash.overlays");
+                            open: root.overlays-open;
+                            toggled => { root.overlays-open = !root.overlays-open; }
+                        }
+                        if root.overlays-open: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("stash.overlays");
+                            count: Stash.overlays.length;
                             current: true;
                         }
                     }
@@ -2522,6 +2578,47 @@ export component MediaPane inherits Rectangle {
                     }
                 }
 
+                // MyVideomaker: the library's sound effects or its music,
+                // from the list in the user's GitHub folder; a sound is
+                // downloaded the first time it is heard or used.
+                if root.tab == 8 && (root.audio-category == 1 || root.audio-category == 2): VerticalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+
+                    Text {
+                        text: I18n.t("sounds.libraryHint");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                    if Sounds.concat-state == 1: Text {
+                        text: I18n.t("sounds.loading");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                    if Sounds.concat-state == 3: Text {
+                        text: I18n.t("sounds.libraryEmpty");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                    if Sounds.concat-state == 4: Text {
+                        text: I18n.t("sounds.offline");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                    if Sounds.concat-state == 3 || Sounds.concat-state == 4: ImportButton {
+                        label: I18n.t("sounds.tryAgain");
+                        glyph: Glyph.reset;
+                        clicked => { Sounds.load-concat(); }
+                    }
+                    SoundList {
+                        items: Sounds.concat;
+                    }
+                }
+
                 if root.tab == 8 && root.audio-category == 0 && Sounds.mine.length == 0: Empty {
                     glyph: Glyph.music;
                     text: I18n.t("sounds.noSoundsYet");
@@ -2563,12 +2660,79 @@ export component MediaPane inherits Rectangle {
 
                 // The figures. Each card is one shape, placed at the
                 // playhead on a click or dragged onto a lane.
-                if root.tab == 2: HorizontalLayout {
+                if root.tab == 2: VerticalLayout {
                     padding: 8px;
+                    spacing: 8px;
 
                     ShapeGrid {
-                        horizontal-stretch: 1;
                         placed(shape, label) => { root.add-shape(shape, label); }
+                    }
+
+                    // MyVideomaker: shapes of the user's own, pictures
+                    // brought in by the Add button, then the starter ones.
+                    Text {
+                        text: I18n.t("stash.myShapes");
+                        color: Theme.fg;
+                        font-size: Theme.fs-prose;
+                        font-weight: 600;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ImportButton {
+                            label: I18n.t("stash.addShape");
+                            glyph: Glyph.plus;
+                            busy: Stash.importing;
+                            clicked => { Stash.import(0); }
+                        }
+                        ImportButton {
+                            label: I18n.t("stash.openFolder");
+                            glyph: Glyph.folder;
+                            clicked => { Stash.open-folder(0); }
+                        }
+                    }
+                    Text {
+                        text: I18n.t("stash.shapesHint");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                    ShelfGrid {
+                        entries: Stash.shapes;
+                        glyph: Glyph.sticker;
+                        applied(id, label) => { Stash.add(id); }
+                    }
+                }
+
+                // MyVideomaker's Overlays: pictures and videos laid over
+                // the picture, the user's own and the starter ones.
+                if root.tab == 11: VerticalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ImportButton {
+                            label: I18n.t("stash.addOverlay");
+                            glyph: Glyph.plus;
+                            busy: Stash.importing;
+                            clicked => { Stash.import(1); }
+                        }
+                        ImportButton {
+                            label: I18n.t("stash.openFolder");
+                            glyph: Glyph.folder;
+                            clicked => { Stash.open-folder(1); }
+                        }
+                    }
+                    Text {
+                        text: I18n.t("stash.overlaysHint");
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-prose;
+                        wrap: word-wrap;
+                    }
+                    ShelfGrid {
+                        entries: Stash.overlays;
+                        glyph: Glyph.image;
+                        applied(id, label) => { Stash.add(id); }
                     }
                 }
 

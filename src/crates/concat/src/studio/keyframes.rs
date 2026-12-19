@@ -2097,6 +2097,17 @@ impl Studio {
         sync(&models.voices_builtin, builtin);
         sync(&models.voice_styles, styles);
         app.global::<crate::ui::Sounds>().set_voices_ready(ready);
+        // MyVideomaker's shelves: the user's own shapes, and the overlays.
+        sync(
+            &models.stash_shapes,
+            self.stash.cards(crate::panes::stash::Shelf::Shapes),
+        );
+        sync(
+            &models.stash_overlays,
+            self.stash.cards(crate::panes::stash::Shelf::Overlays),
+        );
+        app.global::<crate::ui::Stash>()
+            .set_importing(self.stash.importing);
         self.publish_source(app);
         sync(&models.voiceover_devices, self.voiceover.device_rows());
         app.set_voiceover(self.voiceover.data(self));

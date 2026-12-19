@@ -871,6 +871,10 @@ pub struct Models {
     pub sounds_concat: Rc<VecModel<crate::ui::SoundCardData>>,
     pub voices_builtin: Rc<VecModel<crate::ui::VoiceCardData>>,
     pub voice_styles: Rc<VecModel<crate::ui::VoiceCardData>>,
+    /// MyVideomaker's shelves: the user's own shapes, and the overlays.
+    pub stash_shapes: Rc<VecModel<CatalogueEntryData>>,
+    /// See `stash_shapes`.
+    pub stash_overlays: Rc<VecModel<CatalogueEntryData>>,
     pub transcribers: Rc<VecModel<ModelData>>,
     pub voices: Rc<VecModel<ModelData>>,
     /// The Version page's releases, and beside each its day or that it
@@ -963,6 +967,8 @@ impl Models {
             sounds_concat: Rc::new(VecModel::default()),
             voices_builtin: Rc::new(VecModel::default()),
             voice_styles: Rc::new(VecModel::default()),
+            stash_shapes: Rc::new(VecModel::default()),
+            stash_overlays: Rc::new(VecModel::default()),
             transcribers: Rc::new(VecModel::default()),
             voices: Rc::new(VecModel::default()),
             versions: Rc::new(VecModel::default()),
@@ -1361,6 +1367,9 @@ pub struct Studio {
     pub speech: crate::panes::speech::SpeechPane,
     /// The library's Audio page: the user's own sounds.
     pub sounds: crate::panes::sounds::SoundsPane,
+    /// MyVideomaker's shelves of pictures and videos: the user's own
+    /// shapes and the overlays.
+    pub stash: crate::panes::stash::StashPane,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -3145,6 +3154,7 @@ impl Studio {
             transcript: crate::panes::transcript::TranscriptPane::default(),
             speech: crate::panes::speech::SpeechPane::with_saved(&host.dirs),
             sounds: crate::panes::sounds::SoundsPane::open(&host.dirs),
+            stash: crate::panes::stash::StashPane::open(&host.dirs),
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),

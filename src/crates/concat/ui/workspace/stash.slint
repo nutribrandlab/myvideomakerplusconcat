@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 MyVideomaker (versão Duet)
+
+import { CatalogueEntryData } from "../inspector/clip-inspector.slint";
+
+// MyVideomaker's shelves of pictures and videos: the Stickers page's
+// shapes of the user's own, and the Overlays page. Each card is a file,
+// from the starter library beside the program or from the user's own
+// folder; see `panes::stash` for where they live. One global, as the
+// Audio page's `Sounds` is, so the pages read it without a seat's plumbing.
+export global Stash {
+    /// The Stickers page's shapes of the user's own, then the starter ones.
+    in property <[CatalogueEntryData]> shapes;
+    /// The Overlays page's cards, on the same terms.
+    in property <[CatalogueEntryData]> overlays;
+    /// Files are being copied in.
+    in property <bool> importing;
+
+    /// An Add button: the system's picker for the shelf, 0 shapes,
+    /// 1 overlays.
+    callback import(shelf: int);
+    /// A card clicked: its file laid at the playhead.
+    callback add(id: string);
+    /// The shelf's own folder shown in the file manager.
+    callback open-folder(shelf: int);
+    /// A page with these shelves came up: the folders read again, so a
+    /// file put in by hand shows.
+    callback refresh();
+}

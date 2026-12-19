@@ -316,7 +316,9 @@ pub struct Listed {
     /// Its size, for the progress bar; 0 when not given.
     #[serde(default)]
     pub bytes: u64,
-    /// CC0-1.0, and nothing else is shown.
+    /// Its licence: CC0-1.0 for the sounds that came with the library.
+    /// MyVideomaker (versão Duet) shows any licence the list names, since
+    /// the list is the user's own; an entry with none is not shown.
     #[serde(default)]
     pub license: String,
     /// Where it was found.
@@ -332,9 +334,8 @@ pub struct Listed {
 
 impl Listed {
     /// Whether the entry can be offered: a plain file name, an id of the
-    /// shape the cache keys on, a digest to check against, and CC0.
+    /// shape the cache keys on, a digest to check against, and a licence.
     pub fn is_offered(&self) -> bool {
-        let license = self.license.to_ascii_uppercase();
         !self.id.is_empty()
             && self
                 .id
@@ -343,7 +344,7 @@ impl Listed {
             && is_plain_name(&self.file)
             && self.sha256.len() == 64
             && self.sha256.chars().all(|c| c.is_ascii_hexdigit())
-            && (license == "CC0" || license == "CC0-1.0")
+            && !self.license.trim().is_empty()
     }
 }
 
@@ -529,7 +530,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Only CC0 entries with a digest and a plain file name are offered.
+    /// Only entries with a licence, a digest and a plain file name are
+    /// offered.
     #[test]
     fn a_manifest_offers_only_what_it_can_check() {
         let digest = "A".repeat(64);
@@ -538,11 +540,20 @@ mod tests {
                 {{"id":"whoosh-1","name":"Whoosh","category":"Whoosh","file":"w.ogg","duration":1.2,"license":"CC0-1.0","source":"s","sha256":"{digest}"}},
                 {{"id":"bad","name":"No digest","file":"x.ogg","license":"CC0"}},
                 {{"id":"paid","name":"Not CC0","file":"y.ogg","license":"CC-BY-4.0","sha256":"{digest}"}},
+                {{"id":"bare","name":"No licence","file":"v.ogg","sha256":"{digest}"}},
                 {{"id":"up","name":"Escapes","file":"../z.ogg","license":"CC0","sha256":"{digest}"}}
             ]}}"#
         );
         let catalogue = Catalogue::parse(bytes.as_bytes()).expect("parses");
-        assert_eq!(catalogue.sounds.len(), 1);
+        assert_eq!(catalogue.sounds.len(), 2);
+        assert!(
+            catalogue.get("paid").is_some(),
+            "any licence named is shown"
+        );
+        assert!(
+            catalogue.get("bare").is_none(),
+            "an entry with no licence is not"
+        );
         let sound = catalogue.get("whoosh-1").unwrap();
         assert_eq!(sound.sha256, "a".repeat(64), "digests compare in lowercase");
         let dirs = AppDirs::under(Path::new("/cache"));
