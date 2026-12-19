@@ -158,7 +158,7 @@ jobs:
     # in v0.2.7-rc.1. The steps that can hang have timeouts of their own,
     # at most 155 minutes between them on any one target, so a stuck step
     # is named by its own timeout; this is for a job stuck anywhere else.
-    timeout-minutes: 190
+    timeout-minutes: 300
     env:
       # What whisper's CPU kernels are built for on x86_64, by the matrix's
       # `ggml` row. ggml's own switches default to AVX2 with FMA, F16C and
@@ -510,6 +510,9 @@ jobs:
           workspaces: src
           key: ${{ matrix.target }}
           env-vars: CARGO CC CFLAGS CXX CMAKE RUST GGML ORT
+          # MyVideomaker: kept even when a build stops, so a build that
+          # ran out of time leaves what it did compile for the next one.
+          cache-on-failure: true
 
       # Compiling the window's crate takes about 20 GB at its peak - measured,
       # 14 GB before any code is generated and 20 GB as the units are handed
@@ -555,7 +558,9 @@ jobs:
         # and the Apple silicon one took 57 in v0.2.9 and timed out at sixty
         # in v0.2.10 (run 42935189370). The Linux ones now compile it partly
         # out of swap (see the step above).
-        timeout-minutes: 100
+        # MyVideomaker: longer than build-app.yml's 100, for a build in a
+        # repository whose cache starts empty.
+        timeout-minutes: 170
         shell: bash
         working-directory: src
         run: |
