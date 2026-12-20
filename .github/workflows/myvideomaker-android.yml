@@ -153,6 +153,17 @@ jobs:
       - name: Build log to the summary (failure only)
         if: failure()
         run: |
+          python3 scripts/ci/annotate.py src/build.log || true
+          # The first errors as annotations too, which anyone can read
+          # without signing in (the logs need a sign-in).
+          if [ -f src/build.log ]; then
+            grep -nE "^error|error\[|panicked|FAILED|What went wrong|e: " src/build.log | head -8 | while IFS= read -r line; do
+              n=${line%%:*}
+              msg=$(sed -n "${n},$((n+14))p" src/build.log | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=build::$msg"
+            done
+            echo "::error title=tail::$(tail -n 25 src/build.log | tr '\n' ' ' | cut -c1-1500)"
+          fi
           if [ -f src/build.log ]; then
             {
               echo "### Build failed: MyVideomaker Android arm64"
