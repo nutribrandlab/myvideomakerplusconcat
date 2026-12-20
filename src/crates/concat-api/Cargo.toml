@@ -14,7 +14,8 @@ concat-export.workspace = true
 concat-host.workspace = true
 # Transcription, for captions.transcribe: whisper.cpp, run on the
 # scheduler's background lane like the window's Captions sheet.
-concat-speech.workspace = true
+# MyVideomaker (versão Duet): voice isolation on the phone (voice.isolate).
+concat-speech = { workspace = true, features = ["isolate"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 # The frame method hands back a PNG: the one picture format every
