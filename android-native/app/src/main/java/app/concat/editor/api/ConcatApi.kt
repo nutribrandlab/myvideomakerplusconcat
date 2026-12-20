@@ -292,6 +292,13 @@ class ConcatApi(val engine: EngineBridge) {
 
     suspend fun reverseCancel(job: String) = request(method("reverse.cancel").put("job", job))
 
+    /** MyVideomaker (versão Duet): splits the clip's sound into voice and the rest; the job's name. */
+    suspend fun voiceIsolate(path: String, clipId: String): String =
+        (request(method("voice.isolate").put("path", path).put("clipId", clipId)) as JSONObject).getString("job")
+
+    /** MyVideomaker (versão Duet): stops the running voice isolation. */
+    suspend fun voiceCancel(job: String) = request(method("voice.cancel").put("job", job))
+
     private fun method(name: String) = JSONObject().put("method", name)
 
     private companion object {
@@ -347,6 +354,10 @@ object Commands {
         op("trimClip").put("clipId", clipId).put("edge", edge).put("delta", delta).put("ripple", ripple)
 
     fun updateClip(clipId: String, patch: JSONObject) = op("updateClip").put("clipId", clipId).put("patch", patch)
+
+    /** MyVideomaker (versão Duet): the clip's voice isolation mix, or none for [voice] null. */
+    fun setClipVoice(clipId: String, voice: JSONObject?) =
+        op("setClipVoice").put("clipId", clipId).apply { if (voice != null) put("voice", voice) }
 
     /**
      * The picture's placement: concat-doc's `SetClipTransform` (the

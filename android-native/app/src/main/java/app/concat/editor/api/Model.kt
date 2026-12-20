@@ -129,6 +129,8 @@ data class Clip(
     val masks: List<JSONObject> = emptyList(),
     /** The entrance (`in`), exit (`out`) and loop (`loop`), or none. */
     val motion: JSONObject? = null,
+    /** MyVideomaker (versão Duet): voice isolation (`kind`, `voice`, `background`), or none. */
+    val voice: JSONObject? = null,
 ) {
     val end get() = start + duration
 
@@ -243,6 +245,7 @@ data class ProjectView(
                         crop = it.optJSONObject("crop"),
                         masks = it.optJSONArray("masks")?.let { list -> (0 until list.length()).mapNotNull { i -> list.optJSONObject(i) } }.orEmpty(),
                         motion = it.optJSONObject("motion"),
+                        voice = it.optJSONObject("voice"),
                     )
                 }.sortedBy { it.start },
                 createdId = json.optString("createdId").ifEmpty { null },
@@ -353,7 +356,7 @@ data class ParamInfo(
             val labels = json.optJSONArray("labels")
             return ParamInfo(
                 key = json.optString("key"),
-                label = json.optString("label").ifBlank { json.optString("key") },
+                label = EfeitosPt.t(json.optString("label").ifBlank { json.optString("key") }),
                 type = json.optString("type", "float"),
                 min = json.optDouble("min", 0.0),
                 max = json.optDouble("max", 1.0),
@@ -361,7 +364,7 @@ data class ParamInfo(
                 step = json.optDouble("step", 0.0),
                 unit = json.optString("unit"),
                 values = values?.let { a -> (0 until a.length()).map { a.optDouble(it) } } ?: emptyList(),
-                labels = labels?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                labels = labels?.let { a -> (0 until a.length()).map { EfeitosPt.t(a.optString(it)) } } ?: emptyList(),
             )
         }
     }
@@ -380,10 +383,10 @@ data class PackageInfo(
     companion object {
         fun from(json: JSONObject) = PackageInfo(
             id = json.optString("id"),
-            name = json.optString("name").ifBlank { json.optString("id") },
+            name = EfeitosPt.t(json.optString("name").ifBlank { json.optString("id") }),
             kind = json.optString("kind"),
-            category = json.optString("category").ifBlank { "Other" },
-            description = json.optString("description"),
+            category = EfeitosPt.t(json.optString("category").ifBlank { "Other" }),
+            description = EfeitosPt.t(json.optString("description")),
             intensity = if (json.isNull("intensity")) null else json.optString("intensity").ifEmpty { null },
             params = (json.optJSONArray("params") ?: JSONArray()).objects().map(ParamInfo::from),
         )

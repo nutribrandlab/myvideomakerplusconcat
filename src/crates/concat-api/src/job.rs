@@ -106,7 +106,8 @@ impl Book {
             | Event::CaptionsFailed { error, .. }
             | Event::ModelsFailed { error, .. }
             | Event::SpeechFailed { error, .. }
-            | Event::ReverseFailed { error, .. } => {
+            | Event::ReverseFailed { error, .. }
+            | Event::VoiceFailed { error, .. } => {
                 status.state = if error.code == ErrorCode::Cancelled {
                     JobState::Cancelled
                 } else {
@@ -120,7 +121,7 @@ impl Book {
                 status.stage = Some(stage.clone());
                 status.fraction = f64::from(*fraction).clamp(0.0, 1.0);
             }
-            Event::CaptionsDone { .. } | Event::ModelsDone { .. } => {
+            Event::CaptionsDone { .. } | Event::ModelsDone { .. } | Event::VoiceDone { .. } => {
                 status.state = JobState::Done;
                 status.fraction = 1.0;
             }
@@ -133,6 +134,10 @@ impl Book {
                 stage, fraction, ..
             } => {
                 status.stage = Some(stage.clone());
+                status.fraction = f64::from(*fraction).clamp(0.0, 1.0);
+            }
+            Event::VoiceProgress { fraction, .. } => {
+                status.stage = Some("isolating".to_owned());
                 status.fraction = f64::from(*fraction).clamp(0.0, 1.0);
             }
             Event::ReverseProgress { fraction, .. } => {

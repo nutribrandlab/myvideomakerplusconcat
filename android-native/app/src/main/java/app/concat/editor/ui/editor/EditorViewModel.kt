@@ -58,6 +58,8 @@ data class EditorUi(
     val message: String? = null,
     /** The clip a reverse is being written for, and how far it is (0..1). */
     val reversing: Pair<String, Float>? = null,
+    /** MyVideomaker (versão Duet): the clip whose voice is being isolated, and how far it is (0..1). */
+    val isolating: Pair<String, Float>? = null,
     /** Each title's and shape's block as the engine painted it, for the transform box. */
     val bounds: Map<String, ClipBounds> = emptyMap(),
     /** The Stickers page's cards, once the engine has said them. */
@@ -502,6 +504,82 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         }
     }
 
+    // MyVideomaker (versão Duet): voice isolation on the phone, as the
+    // desktop's Voice setting: the clip asks for its voice alone (voice 1,
+    // background 0) and the engine splits its file once (`voice.isolate`);
+    // every clip of that file then plays from the parts.
+    private val voices = JobTracker("voice", ::onVoice)
+
+    init {
+        viewModelScope.launch { api.rawEvents.collect { voices.offer(it) } }
+    }
+
+    /** Keeps only the selected clip's voice, splitting its sound if it was never split. */
+    fun isolateVoice() {
+        val clip = selectedClip() ?: return
+        if (_ui.value.isolating != null) return
+        val mix = JSONObject().put("kind", "speech").put("voice", 1.0).put("background", 0.0)
+        change(t(R.string.voice_title)) { apply(Commands.setClipVoice(clip.id, mix)) }
+        _ui.update { it.copy(isolating = clip.id to 0f) }
+        voices.expect()
+        viewModelScope.launch {
+            try {
+                voices.start(api.voiceIsolate(path, clip.id))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                voices.stop()
+                _ui.update { it.copy(isolating = null) }
+                say(error.message ?: t(R.string.phoneJobs_didNotWork))
+            }
+        }
+    }
+
+    /** The selected clip's own sound back, as recorded. */
+    fun removeVoiceIsolation() {
+        val clip = selectedClip() ?: return
+        change(t(R.string.voice_title)) { apply(Commands.setClipVoice(clip.id, null)) }
+    }
+
+    fun cancelVoice() {
+        val job = voices.job ?: return
+        viewModelScope.launch {
+            try {
+                api.voiceCancel(job)
+            } catch (error: Exception) {
+                Log.w(TAG, "voice cancel failed", error)
+            }
+        }
+    }
+
+    private fun onVoice(event: JSONObject) {
+        when (event.optString("event")) {
+            "voice.progress" -> _ui.update { ui ->
+                ui.copy(isolating = ui.isolating?.copy(second = event.optDouble("fraction", 0.0).toFloat()))
+            }
+            "voice.done" -> {
+                voices.stop()
+                _ui.update { it.copy(isolating = null) }
+                // The mix handed over again, so the sound is laid out afresh from the parts.
+                val clipId = event.optString("clipId")
+                val mix = _ui.value.view?.clip(clipId)?.voice
+                    ?: JSONObject().put("kind", "speech").put("voice", 1.0).put("background", 0.0)
+                change(t(R.string.voice_title)) { apply(Commands.setClipVoice(clipId, JSONObject(mix.toString()))) }
+            }
+            "voice.failed" -> {
+                val clipId = _ui.value.isolating?.first
+                voices.stop()
+                _ui.update { it.copy(isolating = null) }
+                if (event.wasCancelled()) {
+                    // Cancelled: the clip goes back to its own sound.
+                    if (clipId != null) change(t(R.string.voice_title)) { apply(Commands.setClipVoice(clipId, null)) }
+                } else {
+                    say(event.errorMessage(t(R.string.phoneJobs_didNotWork)))
+                }
+            }
+        }
+    }
+
     fun setSpeed(speed: Double) {
         val clip = selectedClip() ?: return
         change(t(R.string.common_speed)) { apply(Commands.setClipSpeed(clip.id, speed)) }
@@ -723,6 +801,100 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
         }
     }
 
+    // -- MyVideomaker (versão Duet): kits de marca --
+
+    private val kitStore = KitStore(application)
+    private val _kits = MutableStateFlow(emptyList<KitMarca>())
+    val kits: StateFlow<List<KitMarca>> = _kits
+
+    fun loadKits() {
+        viewModelScope.launch { _kits.value = withContext(Dispatchers.IO) { kitStore.todos() } }
+    }
+
+    /** "Importar kit": um .zip ou arquivos soltos viram um kit novo. */
+    fun importKit(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val kit = withContext(Dispatchers.IO) { kitStore.importar(uris) }
+                _kits.value = withContext(Dispatchers.IO) { kitStore.todos() }
+                say(t(R.string.duet_kitImported, kit.nome))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "kit import failed", error)
+                say(error.message ?: t(R.string.phoneEditor_didNotWork, t(R.string.duet_importKit)))
+            }
+        }
+    }
+
+    fun saveKit(kit: KitMarca) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { kitStore.salvar(kit) }
+            _kits.value = withContext(Dispatchers.IO) { kitStore.todos() }
+        }
+    }
+
+    fun deleteKit(kit: KitMarca) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { kitStore.apagar(kit) }
+            _kits.value = withContext(Dispatchers.IO) { kitStore.todos() }
+        }
+    }
+
+    /** Um símbolo da prateleira da marca, sobre o vídeo, no ponto em que ele está (como "Sobreposição"). */
+    fun addKitSymbol(kit: KitMarca, file: File) {
+        change(t(R.string.duet_symbols)) {
+            placeKitPicture(file, _ui.value.position, null, kit.posicoes[Elemento.SIMBOLO]?.takeIf { it != Posicao.NAO } ?: Posicao.CENTRO, 0.25)
+        }
+    }
+
+    /**
+     * "Aplicar marca": logo, símbolo, nome e slogan, cada um no lugar que o
+     * kit diz, do começo ao fim do vídeo. As fontes da marca entram no
+     * projeto (addFont) para os títulos usarem.
+     */
+    fun applyBrand(kit: KitMarca) {
+        val length = _ui.value.view?.duration?.takeIf { it > 0 } ?: return say(t(R.string.duet_needVideo))
+        change(t(R.string.duet_applyBrand)) {
+            var view: ProjectView? = null
+            val pos = kit.posicoes
+            pos[Elemento.LOGO]?.takeIf { it != Posicao.NAO }?.let { p ->
+                kit.logo?.let { view = placeKitPicture(it, 0.0, length, p, 0.22) ?: view }
+            }
+            pos[Elemento.SIMBOLO]?.takeIf { it != Posicao.NAO }?.let { p ->
+                kit.simbolos.firstOrNull()?.let { view = placeKitPicture(it, 0.0, length, p, 0.16) ?: view }
+            }
+            val fonts = kit.fontes.map { JSONObject().put("op", "addFont").put("family", it.familia).put("path", it.arquivo.absolutePath) }
+            if (fonts.isNotEmpty()) view = apply(Commands.batch(fonts))
+            for ((element, text, size) in listOf(Triple(Elemento.NOME, kit.nome, 0.06), Triple(Elemento.SLOGAN, kit.slogan, 0.04))) {
+                val p = pos[element]?.takeIf { it != Posicao.NAO } ?: continue
+                if (text.isBlank()) continue
+                val style = Commands.textStyle(text, size, kit.corTexto, fontWeight = 700.0)
+                    .apply { kit.familia?.let { put("fontFamily", it) } }
+                val added = apply(Commands.addTextClip(0.0, style, duration = length))
+                val id = added.createdId ?: continue
+                view = apply(Commands.setClipTransform(id, 1.0, p.x, p.y, 0.0))
+            }
+            view
+        }
+    }
+
+    /** Uma imagem do kit numa faixa nova por cima, de [start] por [length] segundos (ou o tempo padrão), em [where]. */
+    private suspend fun placeKitPicture(file: File, start: Double, length: Double?, where: Posicao, scale: Double): ProjectView? {
+        val after = api.import(path, file.absolutePath)
+        val id = after.createdId ?: after.media.firstOrNull { it.path == file.absolutePath }?.id ?: return null
+        val lane = apply(Commands.addTrack(bottom = false))
+        val trackId = lane.createdId ?: lane.tracks.last().id
+        var view = apply(Commands.addClip(id, trackId, start, ripple = false))
+        val clipId = view.createdId ?: return view
+        val clip = view.clip(clipId)
+        if (length != null && clip != null && kotlin.math.abs(clip.duration - length) > 0.01) {
+            view = apply(Commands.trimClip(clipId, "end", length - clip.duration, ripple = false))
+        }
+        return apply(Commands.setClipTransform(clipId, scale, where.x, where.y, 0.0))
+    }
+
     /** A picked SubRip file's subtitles as captions where it times them, one undo step (#918). */
     /** A SubRip file as captions, low on the frame at the middle size. */
     fun importSubtitles(uri: Uri) {
@@ -761,7 +933,7 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
             } catch (error: Exception) {
                 Log.w(TAG, "save before export failed", error)
             }
-            exports.start(path, view.name.ifBlank { "Concat" }, view.width, view.height, choice)
+            exports.start(path, view.name.ifBlank { "MyVideomaker" }, view.width, view.height, choice)
                 .onFailure { say(it.message ?: t(R.string.phoneEditor_exportNotStarted)) }
         }
     }

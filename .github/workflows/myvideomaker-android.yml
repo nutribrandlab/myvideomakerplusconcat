@@ -1,0 +1,190 @@
+name: MyVideomaker Android (versão Duet)
+
+# MyVideomaker (versão Duet): o APK do MyVideomaker, montado na nuvem do
+# GitHub a partir do mesmo código e do mesmo jeito que o mobile.yml do
+# Concat monta o dele (FFmpeg para Android, motor em Rust com o NDK,
+# Gradle), só que:
+#   - só arm64 (o APK que vai para o celular), sem o x86_64 dos emuladores;
+#   - roda a cada push no ramo myvideomaker-duet-android, ou à mão;
+#   - o APK sai com o nome MyVideomaker-<versão>-duet-android-arm64.apk.
+#
+# Assinatura: se o repositório tiver o segredo MYVIDEOMAKER_KEYSTORE (o
+# keystore em base64) e MYVIDEOMAKER_KEYSTORE_PASSWORD, o APK é assinado
+# com essa chave fixa, e cada versão nova instala por cima da anterior.
+# Sem o segredo, sai com uma chave feita só para aquela rodada (instala,
+# mas para atualizar é preciso desinstalar a anterior).
+#
+# Rodar à mão com "publicar" marcado cria um pré-lançamento com o APK, para
+# baixar direto no celular.
+on:
+  push:
+    branches: [myvideomaker-duet-android]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar o APK como pré-lançamento (para baixar no celular)
+        type: boolean
+        default: false
+
+concurrency:
+  group: myvideomaker-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  GGML_NATIVE: "OFF"
+
+jobs:
+  android:
+    name: MyVideomaker Android arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      APK: android-native/app/build/outputs/apk/release/app-release.apk
+      TARGET: aarch64-linux-android
+      ANDROID_ABI: arm64-v8a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Versão
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src/Cargo.toml | head -1)
+          code=$(sed -n 's/^val myvideomakerVersionCode: Int = \([0-9]*\).*/\1/p' android-native/app/build.gradle.kts | head -1)
+          echo "version=$version-duet$code" >> "$GITHUB_OUTPUT"
+          echo "MyVideomaker $version-duet$code"
+      - name: The pinned toolchain
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (v1), 2026-10-09
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          targets: aarch64-linux-android
+      - uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
+        with:
+          tool: cargo-ndk
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev
+
+      - name: FFmpeg for Android (cached)
+        id: ffmpeg
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/vendor/ffmpeg/aarch64-linux-android
+          key: ffmpeg-aarch64-linux-android-${{ hashFiles('src/scripts/ffmpeg-mobile.sh') }}
+      - name: FFmpeg for Android
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
+      - name: FFmpeg for Android (save)
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/vendor/ffmpeg/aarch64-linux-android
+          key: ${{ steps.ffmpeg.outputs.cache-primary-key }}
+
+      - name: Android libraries
+        run: src/scripts/android-libs.sh aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src
+          key: aarch64-linux-android
+
+      - name: Room for the build's peak memory
+        run: |
+          set -euo pipefail
+          avail_kb() { df --output=avail -k "$1" | tail -1; }
+          dir=/
+          if [ -d /mnt ] && [ "$(avail_kb /mnt)" -gt $((24 * 1024 * 1024)) ]; then dir=/mnt; fi
+          sudo fallocate -l 12G "$dir/build.swap"
+          sudo chmod 600 "$dir/build.swap"
+          sudo mkswap "$dir/build.swap" >/dev/null
+          sudo swapon "$dir/build.swap"
+
+      - name: Java 17
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Gradle's downloads (cached)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android-native/**/*.gradle.kts', 'android-native/gradle/**', 'android-native/gradle.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          {
+            android-native/build-rust.sh release aarch64-linux-android
+            cd android-native
+            ./gradlew --no-daemon assembleRelease -Pabis=arm64-v8a
+          } 2>&1 | tee src/build.log
+          ls -l "$APK"
+
+      - name: Assinar com a chave fixa do MyVideomaker
+        timeout-minutes: 10
+        env:
+          KEYSTORE_B64: ${{ secrets.MYVIDEOMAKER_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.MYVIDEOMAKER_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::MYVIDEOMAKER_KEYSTORE não está configurado; o APK fica com a chave desta rodada"
+            exit 0
+          fi
+          keystore=$RUNNER_TEMP/myvideomaker.keystore
+          echo "$KEYSTORE_B64" | base64 --decode > "$keystore"
+          alias=$(keytool -list -keystore "$keystore" -storepass:env KEYSTORE_PASSWORD 2>/dev/null \
+            | awk -F, '/PrivateKeyEntry/ { print $1; exit }')
+          sdk=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$alias" --key-pass env:KEYSTORE_PASSWORD "$APK" < /dev/null
+          rm -f "$keystore"
+          "$tools/apksigner" verify --print-certs "$APK"
+
+      - name: Every library is aligned for 16 KB pages
+        run: python3 scripts/ci/check-16k-pages.py "$APK"
+
+      - name: Build log to the summary (failure only)
+        if: failure()
+        run: |
+          if [ -f src/build.log ]; then
+            {
+              echo "### Build failed: MyVideomaker Android arm64"
+              echo '```'
+              tail -n 150 src/build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stage
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir stage
+          cp "$APK" "stage/MyVideomaker-$VERSION-android-arm64.apk"
+          ls -l stage
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MyVideomaker-android-arm64
+          path: stage/*
+          if-no-files-found: error
+
+      - name: Publicar pré-lançamento
+        if: github.event_name == 'workflow_dispatch' && inputs.publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="myvideomaker-v$VERSION-${{ github.run_number }}"
+          gh release create "$tag" stage/*.apk --prerelease --target "${{ github.sha }}" \
+            --title "MyVideomaker $VERSION (versão Duet, Android)" \
+            --notes "APK do MyVideomaker, versão Duet, feito a partir do Concat (AGPL-3.0). Mudanças em MODIFICACOES-DUET.md."

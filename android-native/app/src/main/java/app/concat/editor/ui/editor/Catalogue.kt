@@ -97,6 +97,12 @@ class CatalogueViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /** MyVideomaker (versão Duet): carrega a lista de efeitos de novo, depois de um erro. */
+    fun retry() {
+        _ui.update { CatalogueUi() }
+        load()
+    }
+
     fun find(id: String): PackageInfo? = _ui.value.packages.firstOrNull { it.id == id }
 }
 
@@ -162,7 +168,14 @@ fun CatalogueSheet(shelf: Shelf, catalogue: CatalogueViewModel, editor: EditorVi
                 ChoiceChips(listOf<String?>(null) + categories, category, { it ?: stringResource(R.string.common_all) }) { category = it }
                 when {
                     !state.loaded -> SectionLabel(stringResource(R.string.phoneCommon_loading))
-                    state.error != null -> SectionLabel(state.error ?: "")
+                    state.error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionLabel(state.error ?: "") }
+                        TextButton(onClick = { catalogue.retry() }) { Text(stringResource(R.string.sounds_tryAgain)) }
+                    }
+                    offered.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionLabel(stringResource(R.string.phoneCatalogue_nothingMatches)) }
+                        TextButton(onClick = { catalogue.retry() }) { Text(stringResource(R.string.sounds_tryAgain)) }
+                    }
                     shown.isEmpty() -> SectionLabel(stringResource(R.string.phoneCatalogue_nothingMatches))
                 }
                 if (shelf != Shelf.Transitions && clip == null) SectionLabel(stringResource(R.string.phoneCatalogue_selectToApply))

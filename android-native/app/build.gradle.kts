@@ -21,6 +21,9 @@ val concatVersion: String = Regex("""(?m)^version\s*=\s*"([^"]+)"""")
 val concatVersionCode: Int = concatVersion.substringBefore('-').split('.').map { it.toInt() }
     .let { (major, minor, patch) -> (1 shl 24) + (major shl 16) + (minor shl 8) + patch }
 
+// MyVideomaker (versão Duet): o número da montagem, subido a cada APK novo.
+val myvideomakerVersionCode: Int = 1
+
 // The ABIs to package: the phones' arm64 unless told otherwise
 // (-Pabis=arm64-v8a,x86_64 for an emulator on an x86_64 runner).
 val abis: List<String> = (findProperty("abis") as String? ?: "arm64-v8a").split(',').map { it.trim() }
@@ -32,12 +35,15 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        // The shipping app's id: this replaces the Slint app on the phone.
-        applicationId = "app.concat.editor"
+        // MyVideomaker (versão Duet): id próprio, para instalar AO LADO do
+        // Concat em vez de por cima dele, com pasta de dados própria.
+        applicationId = "br.com.nutriblab.myvideomaker"
         minSdk = 26
         targetSdk = 35
-        versionCode = concatVersionCode
-        versionName = concatVersion
+        // Numeração própria do MyVideomaker (versão Duet), separada da do Concat.
+        versionCode = myvideomakerVersionCode
+        versionName = "$concatVersion-duet$myvideomakerVersionCode"
+        resValue("string", "app_name", "MyVideomaker")
         ndk { abiFilters += abis }
         buildConfigField("boolean", "ENGINE_BINDINGS", hasEngineBindings.toString())
         // CI's emulator build only (-Psmoke=true): exports a pushed clip on
@@ -163,9 +169,16 @@ abstract class ConcatLocales : DefaultTask() {
         for (file in files) {
             val code = file.nameWithoutExtension
             @Suppress("UNCHECKED_CAST")
-            val data = slurper.parse(file) as Map<String, Any>
+            val own = slurper.parse(file) as Map<String, Any>
+            // MyVideomaker (versão Duet): o app em português. A pasta padrão
+            // (values), que é a que vale quando o celular está em inglês ou num
+            // idioma sem tradução, leva o português do Brasil por cima do inglês.
             @Suppress("UNCHECKED_CAST")
-            val name = ((data["_"] as? Map<String, Any>)?.get("name") as? String) ?: code
+            val data: Map<String, Any> = if (code == "en") {
+                english + (slurper.parse(dir.resolve("pt-BR.json")) as Map<String, Any>)
+            } else own
+            @Suppress("UNCHECKED_CAST")
+            val name = ((own["_"] as? Map<String, Any>)?.get("name") as? String) ?: code
             languages += code to name
             val body = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Made from src/crates/concat/locales/$code.json by the concatLocales task: edit that file. -->\n<resources>\n")
             for (key in wanted) {

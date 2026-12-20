@@ -510,6 +510,30 @@ pub enum Request {
         /// The job [`Started`] named.
         job: String,
     },
+    /// MyVideomaker (versão Duet): voice isolation on the phone. Splits the
+    /// sound of a video or sound clip's file into its voice and the rest,
+    /// with the same engine the desktop uses (`concat_speech::isolate`,
+    /// DeepFilterNet 3, nothing to download), into the folder the
+    /// flattener reads (`concat_export::voice_stems_dir`), as a job:
+    /// [`Event::VoiceProgress`] as it goes, ending in [`Event::VoiceDone`]
+    /// or [`Event::VoiceFailed`]. The clip's own Voice setting
+    /// (`clips.update` with `voice`) chooses how the two are mixed; once
+    /// the parts are written every clip of that file plays from them. A
+    /// file already split is done at once. One runs at a time.
+    #[serde(rename = "voice.isolate")]
+    VoiceIsolate {
+        /// The project folder.
+        path: String,
+        /// The video or sound clip.
+        clip_id: String,
+    },
+    /// Stops the running voice isolation. Its job then ends with
+    /// [`Event::VoiceFailed`] carrying [`ErrorCode::Cancelled`].
+    #[serde(rename = "voice.cancel")]
+    VoiceCancel {
+        /// The job [`Started`] named.
+        job: String,
+    },
 
     /// Composites the true frame at one instant. Written as a PNG to
     /// `output` when there is one, and handed back inline as a
@@ -1552,6 +1576,40 @@ pub enum Event {
         /// Why.
         error: ApiError,
     },
+    /// MyVideomaker (versão Duet): a voice isolation moved on.
+    #[serde(rename = "voice.progress")]
+    VoiceProgress {
+        /// The job.
+        job: String,
+        /// The project folder.
+        path: String,
+        /// The clip it was asked for.
+        clip_id: String,
+        /// How far it is, `0..=1`.
+        fraction: f32,
+    },
+    /// MyVideomaker (versão Duet): the voice and the rest are written. The
+    /// job is over.
+    #[serde(rename = "voice.done")]
+    VoiceDone {
+        /// The job.
+        job: String,
+        /// The project folder.
+        path: String,
+        /// The clip it was asked for.
+        clip_id: String,
+    },
+    /// MyVideomaker (versão Duet): the voice isolation did not finish. The
+    /// job is over.
+    #[serde(rename = "voice.failed")]
+    VoiceFailed {
+        /// The job.
+        job: String,
+        /// The project folder.
+        path: String,
+        /// Why.
+        error: ApiError,
+    },
 }
 
 impl Event {
@@ -1585,7 +1643,10 @@ impl Event {
             | Event::SpeechFailed { job, .. }
             | Event::ReverseProgress { job, .. }
             | Event::ReverseDone { job, .. }
-            | Event::ReverseFailed { job, .. } => job,
+            | Event::ReverseFailed { job, .. }
+            | Event::VoiceProgress { job, .. }
+            | Event::VoiceDone { job, .. }
+            | Event::VoiceFailed { job, .. } => job,
         }
     }
 }

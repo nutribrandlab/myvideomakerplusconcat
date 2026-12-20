@@ -70,3 +70,60 @@ Os avisos de copyright no código continuam como estavam.
   900), licença SIL OFL, em `src/crates/concat-text/fonts/`.
 - Código novo: `src/crates/concat/src/panes/kits.rs` e
   `src/crates/concat/ui/workspace/kits.slint`.
+
+## 20/12/2026: versão Duet Android (MyVideomaker para celular)
+
+Feita em cima do app Android do Concat (`android-native/`) e do motor
+(`src/crates/concat-mobile`, `concat-api`), no ramo
+`myvideomaker-duet-android`. Mudanças:
+
+- **Nome e id próprios**: `applicationId` `br.com.nutriblab.myvideomaker`,
+  nome **MyVideomaker**, versão `<versão do Concat>-duetN`
+  (`myvideomakerVersionCode` em `android-native/app/build.gradle.kts`) e
+  ícone do MyVideomaker. Instala ao lado do Concat, não por cima, e os dados
+  ficam separados (pasta do app própria; projetos em `MyVideomaker/`,
+  vídeos exportados em `Movies/MyVideomaker`).
+- **Português**: o idioma padrão do app (pasta `values`) é o pt-BR; os
+  efeitos, filtros, categorias, ajustes e descrições que o motor manda em
+  inglês são traduzidos no app (`api/EfeitosPt.kt`).
+- **Isolar voz no celular**: pedidos novos `voice.isolate` / `voice.cancel`
+  no `concat-api` (com os eventos `voice.progress`, `voice.done` e
+  `voice.failed`), usando o mesmo DeepFilterNet3 do computador
+  (`concat_speech::isolate`) e a mesma pasta de trilhas
+  (`concat_export::voice_stems_dir`). No app, clipe com som → **Isolar voz**
+  (mostra a porcentagem e cancela com um toque) e **Manter só a voz**
+  para desfazer. O `view.rs` do `concat-mobile` passa a mandar o `voice` do
+  clipe.
+- **Tentar de novo** na aba Efeitos (e Filtros/Transições) quando a lista
+  não carrega (`Catalogue.kt`).
+- **Kits de marca no celular** (`ui/editor/MarcaKits.kt`): botão **Marca** no
+  editor, com **Importar kit** (um .zip ou arquivos soltos: logo e símbolos em
+  PNG/SVG/JPG/WEBP, fontes TTF/OTF, `kit.json`, `cores.txt`, `slogan.txt`),
+  paleta (a cor escolhida é a dos textos), fontes (entram no projeto com
+  `addFont`), nome e slogan editáveis, a posição de cada elemento (logo,
+  símbolo, nome, slogan: topo, centro, embaixo, cantos ou não usar) e
+  **Aplicar marca**, que põe tudo no vídeo inteiro. Cada marca tem sua
+  prateleira de símbolos e figurinhas: um toque põe o símbolo no vídeo.
+  Os kits ficam em `files/kits/`; tirar um kit move a pasta para
+  `files/kits-lixeira/`, sem apagar.
+- Textos novos `duet.*` em `src/crates/concat/locales/en.json` e
+  `pt-BR.json`.
+- Montagem na nuvem: `.github/workflows/myvideomaker-android.yml` (cópia
+  enxuta do `mobile.yml`, só arm64).
+
+Formato do `kit.json` (tudo opcional):
+
+```json
+{
+  "nome": "TDAH Nutri",
+  "slogan": "O slogan da marca",
+  "cores": ["#F5926C", "#F0E09E", "#515460"],
+  "fonte": "Nunito",
+  "logo": "logo.svg",
+  "simbolos": ["simbolo.png", "coracao.svg"],
+  "posicoes": { "logo": "topoDireita", "simbolo": "nao", "nome": "nao", "slogan": "baixo" }
+}
+```
+
+Posições: `nao`, `topoEsquerda`, `topo`, `topoDireita`, `centro`,
+`baixoEsquerda`, `baixo`, `baixoDireita`.

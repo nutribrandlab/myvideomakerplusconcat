@@ -109,7 +109,7 @@ import kotlinx.coroutines.delay
 private enum class Menu { Root, Audio, Text }
 
 /** A tool's options, open above the toolbar. */
-private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover }
+private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover, Marca }
 
 /** The panels that belong to the selected clip, closed when it is let go. */
 private val CLIP_PANELS = setOf(Panel.Speed, Panel.Volume, Panel.Opacity, Panel.Fade, Panel.Crop, Panel.Mask, Panel.Animation, Panel.TextEdit, Panel.Effects, Panel.Filters)
@@ -149,6 +149,9 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
         factory = viewModelFactory { initializer { CatalogueViewModel(application) } },
     )
     val ui by model.ui.collectAsStateWithLifecycle()
+    // MyVideomaker (versão Duet): os kits de marca guardados no celular.
+    val kits by model.kits.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { model.loadKits() }
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(Menu.Root) }
     var panel by remember {
@@ -211,6 +214,10 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
     }
     val pickReplacementSound = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         model.replace(uri)
+    }
+    // MyVideomaker (versão Duet): "Importar kit" - um .zip ou os arquivos da marca.
+    val pickKit = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        model.importKit(uris)
     }
     fun addMedia() = pickVisual.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
 
@@ -393,6 +400,15 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                     onClose = close,
                                 )
                                 Panel.Stickers -> StickersPanel(ui.stickers, { card -> model.addSticker(card, stickerName(application, card)) }, close)
+                                Panel.Marca -> MarcaPanel(
+                                    kits,
+                                    onImportar = { pickKit.launch(arrayOf("application/zip", "image/*", "font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "application/json", "text/plain")) },
+                                    onSalvar = model::saveKit,
+                                    onApagar = model::deleteKit,
+                                    onAplicar = model::applyBrand,
+                                    onSimbolo = model::addKitSymbol,
+                                    onClose = close,
+                                )
                                 Panel.Captions -> CaptionsSheet(captions, model, preferClip = selected?.id, onDismiss = close)
                                 Panel.Speech -> SpeechSheet(speech, model, onDismiss = close)
                                 Panel.Voiceover -> VoiceoverSheet(voiceover, model, onDismiss = close)
@@ -423,6 +439,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                                 else pickReplacement.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                             },
                             reversing = ui.reversing,
+                            isolating = ui.isolating,
                             view = view,
                             selectMain = { model.selectAtPlayhead(mainTrackId) },
                             split = {
@@ -608,6 +625,8 @@ private class ToolActions(
     val replace: (Boolean) -> Unit,
     /** The clip a reverse is being written for, and how far it is. */
     val reversing: Pair<String, Float>?,
+    /** MyVideomaker (versão Duet): the clip whose voice is being isolated, and how far it is. */
+    val isolating: Pair<String, Float>?,
     /** The project as it stands: which files are a template's slots. */
     val view: ProjectView?,
     val selectMain: () -> Unit,
@@ -630,6 +649,8 @@ private fun toolsFor(selected: Clip?, menu: Menu, mainTrackId: String?, panel: P
                 Tool(ConcatIcons.TextMark, stringResource(R.string.common_text)) { a.setMenu(Menu.Text) },
                 Tool(ConcatIcons.Sticker, stringResource(R.string.mediaPane_stickers), active = panel == Panel.Stickers, onClick = open(Panel.Stickers)),
                 Tool(ConcatIcons.Image, stringResource(R.string.phoneEditor_overlay), onClick = a.addOverlay),
+                // MyVideomaker (versão Duet): kits de marca.
+                Tool(ConcatIcons.Tag, stringResource(R.string.duet_brand), active = panel == Panel.Marca, onClick = open(Panel.Marca)),
                 Tool(ConcatIcons.Sparkle, stringResource(R.string.common_effects), active = panel == Panel.Effects) {
                     a.selectMain()
                     a.openPanel(Panel.Effects)
@@ -700,6 +721,17 @@ private fun toolsFor(selected: Clip?, menu: Menu, mainTrackId: String?, panel: P
                 running?.first == selected.id ->
                     add(Tool(ConcatIcons.Reverse, stringResource(R.string.phoneEditor_reversing, (running.second * 100).toInt()), active = true, onClick = m::cancelReverse))
                 else -> add(Tool(ConcatIcons.Reverse, stringResource(R.string.common_reverse), enabled = running == null, onClick = m::reverse))
+            }
+        }
+        // MyVideomaker (versão Duet): Isolar voz, as the desktop's Voice setting.
+        if (sound) {
+            val isolating = a.isolating
+            when {
+                isolating?.first == selected.id ->
+                    add(Tool(ConcatIcons.Waveform, stringResource(R.string.voice_isolating, (isolating.second * 100).toInt()), active = true, onClick = m::cancelVoice))
+                selected.voice != null ->
+                    add(Tool(ConcatIcons.Waveform, stringResource(R.string.voice_keepOnly), active = true, onClick = m::removeVoiceIsolation))
+                else -> add(Tool(ConcatIcons.Waveform, stringResource(R.string.voice_title), enabled = isolating == null, onClick = m::isolateVoice))
             }
         }
         if (picture || selected.kind == ClipKind.Audio) add(Tool(ConcatIcons.Import, stringResource(R.string.export_replace)) { a.replace(selected.kind == ClipKind.Audio) })

@@ -49,6 +49,7 @@
 //! | `scale`, `offsetX`, `offsetY`, `rotation`, `opacity` | the placement as it is without its keys: a factor over the fitted size, shares of the frame's width and height (right and down), clockwise degrees, 0 to 1 |
 //! | `muted`, `flipH` | its own sound off; mirrored left to right |
 //! | `fadeIn`, `fadeOut` | seconds |
+//! | `voice` | MyVideomaker (versão Duet): voice isolation, `{kind, voice, background}`; absent for none |
 //! | `keys` | each key of its placement, opacity and level: `property` (as `setClipKey` names it), `at` (a share of the clip, 0 at its start and 1 at its end; outside that for a key left beyond a trim), `value`, `ease` (a timing function's two control points) |
 //! | `crop` | `left`, `top`, `right`, `bottom`, each a share cut off; absent for none |
 //! | `masks` | the masks, top first, as `updateClip` takes them |
@@ -273,6 +274,18 @@ fn clip(document: &Model, id: ItemId, item: &Item) -> Value {
     put("flipH", json!(picture.flip_h));
     put("fadeIn", json!(item.sound.fade_in.display_seconds()));
     put("fadeOut", json!(item.sound.fade_out.display_seconds()));
+    // MyVideomaker (versão Duet): voice isolation, so the phone can show it
+    // on and off; absent when the clip has none.
+    if let Some(mix) = &item.sound.voice {
+        put(
+            "voice",
+            json!({
+                "kind": if matches!(mix.kind, concat_doc::model::VoiceKind::Vocals) { "vocals" } else { "speech" },
+                "voice": mix.voice,
+                "background": mix.background,
+            }),
+        );
+    }
     let numbers: [(&str, &Animated<f64>); 8] = [
         ("scale", &picture.scale),
         ("offsetX", &picture.offset_x),

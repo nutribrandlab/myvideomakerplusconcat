@@ -644,6 +644,15 @@ impl Api {
                 self.cancel_reverse(&job)?;
                 Ok(Reply::Done(Done {}))
             }
+            Request::VoiceIsolate { path, clip_id } => {
+                Ok(Reply::Started(self.isolate_voice(&path, &clip_id)?))
+            }
+            Request::VoiceCancel { job: _ } => {
+                if let Some(cancel) = VOICE_RUN.lock().ok().and_then(|run| run.clone()) {
+                    cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                Ok(Reply::Done(Done {}))
+            }
             Request::ExportCancel { job } => {
                 self.cancel(&job)?;
                 Ok(Reply::Done(Done {}))
@@ -1846,6 +1855,112 @@ impl Api {
         })
     }
 
+    /// MyVideomaker (versão Duet): [`Request::VoiceIsolate`]: the clip's
+    /// file split into its voice and the rest on the scheduler's background
+    /// lane, as the desktop's `Studio::ensure_voices` does, into the folder
+    /// the flattener reads.
+    fn isolate_voice(&mut self, path: &str, clip_id: &str) -> Result<Started, ApiError> {
+        let (source, stream, dir, project_path) = {
+            let session = self.session(path)?;
+            let clip = facts(&session.document(), clip_id)?;
+            if !matches!(clip.kind, Some(ClipKind::Video) | Some(ClipKind::Audio)) {
+                return Err(ApiError::invalid(format!(
+                    "clip {clip_id} is neither video nor sound: no voice to isolate"
+                )));
+            }
+            let media = clip.media.as_ref().ok_or_else(|| {
+                ApiError::invalid(format!("clip {clip_id} has no file to isolate"))
+            })?;
+            let dir = concat_export::voice_stems_dir(
+                Path::new(session.path()),
+                &media.path,
+                clip.stream,
+                &dm::VoiceKind::Speech,
+            );
+            (
+                PathBuf::from(&media.path),
+                clip.stream.map(|index| index as usize),
+                dir,
+                session.path().to_owned(),
+            )
+        };
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        {
+            let mut run = VOICE_RUN.lock().map_err(|_| ApiError::failed("voice isolation is stuck"))?;
+            if run.is_some() {
+                return Err(ApiError::failed("a voice isolation is already running"));
+            }
+            *run = Some(Arc::clone(&cancel));
+        }
+        let started = Started {
+            job: self.jobs.mint(),
+            path: project_path.clone(),
+            output: String::new(),
+        };
+        let job = started.job.clone();
+        let clip_id = clip_id.to_owned();
+        let events = Arc::clone(&self.events);
+        let workers = concat_speech::isolate::workers_for(concat_host::memory::total());
+        let result = self.background(started, "voice isolation", move || {
+            let stems = concat_speech::isolate::Stems {
+                voice: dir.join("voice.wav"),
+                rest: dir.join("rest.wav"),
+            };
+            let done = stems.voice.is_file() && stems.rest.is_file();
+            let mut last = -1.0f32;
+            let mut progress = |fraction: f32| {
+                if (fraction - last).abs() >= 0.01 || fraction == 0.0 {
+                    last = fraction;
+                    events(Event::VoiceProgress {
+                        job: job.clone(),
+                        path: project_path.clone(),
+                        clip_id: clip_id.clone(),
+                        fraction,
+                    });
+                }
+            };
+            let result = if done {
+                Ok(())
+            } else {
+                std::fs::create_dir_all(&dir)
+                    .map_err(|error| {
+                        Halt::Failed(format!("could not create {}: {error}", dir.display()))
+                    })
+                    .and_then(|()| {
+                        concat_speech::isolate::isolate(
+                            &source,
+                            stream,
+                            &stems,
+                            workers,
+                            &cancel,
+                            &mut progress,
+                        )
+                    })
+            };
+            if let Ok(mut run) = VOICE_RUN.lock() {
+                *run = None;
+            }
+            match result {
+                Ok(()) => Event::VoiceDone {
+                    job,
+                    path: project_path,
+                    clip_id,
+                },
+                Err(halt) => Event::VoiceFailed {
+                    job,
+                    path: project_path,
+                    error: halt_error(halt, "The voice isolation was cancelled"),
+                },
+            }
+        });
+        if result.is_err() {
+            if let Ok(mut run) = VOICE_RUN.lock() {
+                *run = None;
+            }
+        }
+        result
+    }
+
     /// [`Request::ClipsUseReversed`]: the clip re-pointed at its reversed
     /// copy, unless it has moved on its file since the copy was asked for.
     fn use_reversed(
@@ -2527,6 +2642,10 @@ fn caption_look(placement: Option<&str>, size: Option<&str>) -> Result<(f64, f64
     };
     Ok((offset, font_size))
 }
+
+/// MyVideomaker (versão Duet): the running voice isolation's stop flag;
+/// none when nothing is isolating. One runs at a time.
+static VOICE_RUN: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>> = Mutex::new(None);
 
 /// The clip `clip_id` names, in seconds.
 fn facts(document: &Model, clip_id: &str) -> Result<Facts, ApiError> {
