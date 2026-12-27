@@ -701,23 +701,27 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     }
 
     /** A new title at the playhead, or the selected one restyled when [clipId] names it. */
-    fun saveText(clipId: String?, content: String, fontSize: Double, color: String, fontWeight: Double? = null) {
+    fun saveText(clipId: String?, content: String, fontSize: Double, color: String, fontWeight: Double? = null, fontFamily: String? = null) {
         if (content.isBlank()) return
+        // MyVideomaker (versão Duet): a brand kit's font, into the project first so the title can be set in it.
+        val font = fontFamily?.takeIf { it.isNotEmpty() }?.let { name -> _kits.value.flatMap { it.fontes }.firstOrNull { it.familia == name } }
+        fun styled(style: JSONObject) = style.apply { if (fontFamily != null) put("fontFamily", fontFamily) }
         val existing = _ui.value.view?.clip(clipId)
         val lane = existing?.let { clip -> _ui.value.view?.tracks?.firstOrNull { it.id == clip.trackId } }
         val captions = lane?.captions
         change(t(R.string.common_text)) {
+            if (font != null) apply(Commands.addFont(font.familia, font.arquivo.absolutePath))
             if (existing != null && lane != null && captions != null) {
                 // A caption: its words are its own, its look is the lane's,
                 // and the lane's look restyles every caption on it - one edit.
-                val words = Commands.updateClip(existing.id, JSONObject().put("text", Commands.textStyle(content, fontSize, color, existing.text, fontWeight)))
-                val style = Commands.textStyle("", fontSize, color, captions.optJSONObject("style"), fontWeight)
+                val words = Commands.updateClip(existing.id, JSONObject().put("text", styled(Commands.textStyle(content, fontSize, color, existing.text, fontWeight))))
+                val style = styled(Commands.textStyle("", fontSize, color, captions.optJSONObject("style"), fontWeight))
                 val look = JSONObject(captions.toString()).put("style", style)
                 apply(Commands.batch(listOf(words, Commands.setCaptionLook(lane.id, look))))
             } else if (existing != null) {
-                apply(Commands.updateClip(existing.id, JSONObject().put("text", Commands.textStyle(content, fontSize, color, existing.text, fontWeight))))
+                apply(Commands.updateClip(existing.id, JSONObject().put("text", styled(Commands.textStyle(content, fontSize, color, existing.text, fontWeight)))))
             } else {
-                val view = apply(Commands.addTextClip(_ui.value.position, Commands.textStyle(content, fontSize, color, fontWeight = fontWeight)))
+                val view = apply(Commands.addTextClip(_ui.value.position, styled(Commands.textStyle(content, fontSize, color, fontWeight = fontWeight))))
                 view.createdId?.let { id -> _ui.update { it.copy(selected = id) } }
                 view
             }
@@ -857,40 +861,81 @@ class EditorViewModel(application: Application, val path: String) : AndroidViewM
     fun applyBrand(kit: KitMarca) {
         val length = _ui.value.view?.duration?.takeIf { it > 0 } ?: return say(t(R.string.duet_needVideo))
         change(t(R.string.duet_applyBrand)) {
+            // Cada parte entra sozinha: uma que falhe não segura as outras,
+            // e o vídeo mostra o que entrou (a tela só se atualiza com o
+            // que esta função devolve).
             var view: ProjectView? = null
+            val placed = mutableListOf<String>()
+            val failed = mutableListOf<String>()
+            suspend fun step(label: String, body: suspend () -> ProjectView?) {
+                try {
+                    val after = body()
+                    if (after != null) {
+                        view = after
+                        placed += label
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "brand: $label failed", error)
+                    failed += t(R.string.duet_brandPartFailed, label, error.message ?: error.javaClass.simpleName)
+                }
+            }
             val pos = kit.posicoes
-            pos[Elemento.LOGO]?.takeIf { it != Posicao.NAO }?.let { p ->
-                kit.logo?.let { view = placeKitPicture(it, 0.0, length, p, 0.22) ?: view }
+            val logoAt = pos[Elemento.LOGO]?.takeIf { it != Posicao.NAO }
+            val logo = kit.logo
+            if (logoAt != null && logo != null) step(t(R.string.duet_logo)) { placeKitPicture(logo, 0.0, length, logoAt, 0.22) }
+            val symbolAt = pos[Elemento.SIMBOLO]?.takeIf { it != Posicao.NAO }
+            val symbol = kit.simbolos.firstOrNull()
+            if (symbolAt != null && symbol != null) step(t(R.string.duet_symbol)) { placeKitPicture(symbol, 0.0, length, symbolAt, 0.16) }
+            // As fontes entram no projeto antes dos textos que as usam.
+            var family: String? = null
+            for (font in kit.fontes) {
+                try {
+                    view = apply(Commands.addFont(font.familia, font.arquivo.absolutePath))
+                    if (family == null) family = font.familia
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "brand: font ${font.familia} failed", error)
+                    failed += t(R.string.duet_brandPartFailed, font.familia, error.message ?: error.javaClass.simpleName)
+                }
             }
-            pos[Elemento.SIMBOLO]?.takeIf { it != Posicao.NAO }?.let { p ->
-                kit.simbolos.firstOrNull()?.let { view = placeKitPicture(it, 0.0, length, p, 0.16) ?: view }
-            }
-            val fonts = kit.fontes.map { JSONObject().put("op", "addFont").put("family", it.familia).put("path", it.arquivo.absolutePath) }
-            if (fonts.isNotEmpty()) view = apply(Commands.batch(fonts))
             for ((element, text, size) in listOf(Triple(Elemento.NOME, kit.nome, 0.06), Triple(Elemento.SLOGAN, kit.slogan, 0.04))) {
                 val p = pos[element]?.takeIf { it != Posicao.NAO } ?: continue
                 if (text.isBlank()) continue
-                val style = Commands.textStyle(text, size, kit.corTexto, fontWeight = 700.0)
-                    .apply { kit.familia?.let { put("fontFamily", it) } }
-                val added = apply(Commands.addTextClip(0.0, style, duration = length))
-                val id = added.createdId ?: continue
-                view = apply(Commands.setClipTransform(id, 1.0, p.x, p.y, 0.0))
+                step(t(element.rotulo)) {
+                    val style = Commands.textStyle(text, size, kit.corTexto, fontWeight = 700.0)
+                        .apply { family?.let { put("fontFamily", it) } }
+                    val added = apply(Commands.addTextClip(0.0, style, duration = length))
+                    val id = added.createdId
+                    if (id == null) added else apply(Commands.setClipTransform(id, 1.0, p.x, p.y, 0.0))
+                }
             }
+            say(
+                when {
+                    failed.isNotEmpty() -> failed.joinToString("\n")
+                    placed.isEmpty() -> t(R.string.duet_brandNothing)
+                    else -> t(R.string.duet_brandApplied, placed.joinToString(", "))
+                },
+            )
             view
         }
     }
 
     /** Uma imagem do kit numa faixa nova por cima, de [start] por [length] segundos (ou o tempo padrão), em [where]. */
-    private suspend fun placeKitPicture(file: File, start: Double, length: Double?, where: Posicao, scale: Double): ProjectView? {
+    private suspend fun placeKitPicture(file: File, start: Double, length: Double?, where: Posicao, scale: Double): ProjectView {
         val after = api.import(path, file.absolutePath)
-        val id = after.createdId ?: after.media.firstOrNull { it.path == file.absolutePath }?.id ?: return null
+        val id = after.createdId
+            ?: after.media.firstOrNull { it.path == file.absolutePath || File(it.path).name == file.name }?.id
+            ?: throw IOException(t(R.string.duet_notImported, file.name))
         val lane = apply(Commands.addTrack(bottom = false))
         val trackId = lane.createdId ?: lane.tracks.last().id
         var view = apply(Commands.addClip(id, trackId, start, ripple = false))
         val clipId = view.createdId ?: return view
         val clip = view.clip(clipId)
         if (length != null && clip != null && kotlin.math.abs(clip.duration - length) > 0.01) {
-            view = apply(Commands.trimClip(clipId, "end", length - clip.duration, ripple = false))
+            view = runCatching { apply(Commands.trimClip(clipId, "end", length - clip.duration, ripple = false)) }.getOrDefault(view)
         }
         return apply(Commands.setClipTransform(clipId, scale, where.x, where.y, 0.0))
     }

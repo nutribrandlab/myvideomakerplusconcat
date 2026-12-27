@@ -355,6 +355,9 @@ object Commands {
 
     fun updateClip(clipId: String, patch: JSONObject) = op("updateClip").put("clipId", clipId).put("patch", patch)
 
+    /** MyVideomaker (versão Duet): a font file for titles, by the family titles name. */
+    fun addFont(family: String, path: String) = op("addFont").put("family", family).put("path", path)
+
     /** MyVideomaker (versão Duet): the clip's voice isolation mix, or none for [voice] null. */
     fun setClipVoice(clipId: String, voice: JSONObject?) =
         op("setClipVoice").put("clipId", clipId).apply { if (voice != null) put("voice", voice) }

@@ -127,3 +127,12 @@ Formato do `kit.json` (tudo opcional):
 
 Posições: `nao`, `topoEsquerda`, `topo`, `topoDireita`, `centro`,
 `baixoEsquerda`, `baixo`, `baixoDireita`.
+
+### 27/12/2026: duet2 (Android)
+
+- **Aplicar marca** põe cada parte (logo, símbolo, fontes, nome, slogan)
+  separada: uma que falhe não segura as outras, o vídeo mostra o que entrou
+  e o app avisa o que entrou e o que não entrou, com o motivo.
+- **Texto**: o painel de texto ganhou a escolha da fonte, com as fontes dos
+  kits de marca (e "Padrão"); a fonte escolhida entra no projeto
+  (`addFont`) antes do título.

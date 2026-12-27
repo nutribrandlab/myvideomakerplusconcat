@@ -165,9 +165,11 @@ fun colourOf(hex: String): Color = try {
 @Composable
 fun TextPanel(
     existing: Clip?,
-    onSave: (content: String, size: Double, colour: String, weight: Double) -> Unit,
+    onSave: (content: String, size: Double, colour: String, weight: Double, family: String?) -> Unit,
     onClose: () -> Unit,
     caption: Boolean = false,
+    /** MyVideomaker (versão Duet): the families of the brand kits' fonts, to set the title in. */
+    families: List<String> = emptyList(),
 ) {
     val style = existing?.text
     var content by remember(existing?.id) { mutableStateOf(style?.optString("content") ?: "") }
@@ -175,10 +177,13 @@ fun TextPanel(
     var size by remember(existing?.id) { mutableFloatStateOf((style?.optDouble("fontSize", 0.07) ?: 0.07).toFloat()) }
     var colour by remember(existing?.id) { mutableStateOf(style?.optString("color", "#ffffff") ?: "#ffffff") }
     var weight by remember(existing?.id) { mutableStateOf(style?.optDouble("fontWeight", 700.0) ?: 700.0) }
+    // MyVideomaker (versão Duet): the family, "" for the app's own; null until one is tapped, so a title keeps its own.
+    val ownFamily = style?.optString("fontFamily", "") ?: ""
+    var family by remember(existing?.id) { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(existing?.id) { if (existing == null) focus.requestFocus() }
     fun save() {
-        if (content.isNotBlank()) onSave(content.trim(), size.toDouble(), colour, weight)
+        if (content.isNotBlank()) onSave(content.trim(), size.toDouble(), colour, weight, family)
         onClose()
     }
 
@@ -206,6 +211,13 @@ fun TextPanel(
             ChoiceChip(stringResource(R.string.textPanel_regular), selected = weight < 600, onClick = { weight = 400.0 })
             ChoiceChip(stringResource(R.string.textPanel_bold), selected = weight >= 600 && weight < 800, onClick = { weight = 700.0 })
             ChoiceChip(stringResource(R.string.phonePanels_black), selected = weight >= 800, onClick = { weight = 900.0 })
+        }
+        if (families.isNotEmpty()) {
+            val shown = family ?: ownFamily
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                ChoiceChip(stringResource(R.string.duet_fontDefault), selected = shown.isEmpty() || shown !in families, onClick = { family = "" })
+                for (name in families) ChoiceChip(name, selected = shown == name, onClick = { family = name })
+            }
         }
         ValueSlider(stringResource(R.string.common_size), size, 0.03f..0.2f, { "${(it * 100).toInt()}" }, onChange = { size = it })
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

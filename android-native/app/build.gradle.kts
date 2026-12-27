@@ -22,7 +22,7 @@ val concatVersionCode: Int = concatVersion.substringBefore('-').split('.').map {
     .let { (major, minor, patch) -> (1 shl 24) + (major shl 16) + (minor shl 8) + patch }
 
 // MyVideomaker (versão Duet): o número da montagem, subido a cada APK novo.
-val myvideomakerVersionCode: Int = 1
+val myvideomakerVersionCode: Int = 2
 
 // The ABIs to package: the phones' arm64 unless told otherwise
 // (-Pabis=arm64-v8a,x86_64 for an emulator on an x86_64 runner).
